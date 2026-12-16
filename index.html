@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal client KAI</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@800&family=Jost:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="client">
+<template id="projectTpl">
+<header class="wrap top"><img class="logo" src="logo.png" alt="KAI Interior Design"><div class="cap" style="text-align:right">Portal client<br><span class="mute">KAI Interior Design</span></div></header>
+<section class="wrap hero">
+  <div class="pre">proiectul</div>
+  <h1 id="pname">se încarcă…</h1>
+  <div class="meta" id="pmeta"></div>
+  <div class="nowbox">
+    <div class="cur" id="cur"><div class="cap mute">Acum lucrăm la</div><h2>…</h2></div>
+    <div class="todo none" id="todo"><div class="cap">Se încarcă</div></div>
+  </div>
+  <div class="how" id="how">
+    <div><span>01</span><b>Deschideți randarea</b> din etapa de mai jos, cu un clic pe imagine.</div>
+    <div><span>02</span><b>Atingeți locul din imagine</b> pe care vreți să-l schimbăm și scrieți, înregistrați un mesaj vocal sau atașați o poză.</div>
+    <div><span>03</span><b>Apăsați „Aprob”</b> când randarea vă place așa cum este.</div>
+  </div>
+  <p id="note" class="mute" style="margin:16px 0 0"></p>
+</section>
+<div class="tabsW" id="etape"><div class="wrap"><div class="tabs" id="tabs" role="tablist" aria-label="Etapele proiectului"></div></div></div>
+<main id="panel" class="wrap panel" role="tabpanel"></main>
+<section class="wrap sec" id="calendar">
+  <div class="cap mute">Calendarul proiectului</div>
+  <h2 style="margin-top:10px">termene și aprobări</h2>
+  <div class="bar"><i id="barI" style="width:0"></i></div>
+  <div class="big" id="big"></div>
+  <table class="stack"><thead><tr><th>Nr.</th><th>Etapa</th><th>Început</th><th>Finalizare estimată</th><th>Aprobat la</th><th>Status</th></tr></thead><tbody id="tbody"></tbody></table>
+</section>
+<section class="wrap" id="admin"></section>
+<footer class="wrap cap mute">KAI Interior Design · +373 79 805 475</footer>
+</template>
+<div id="app"></div>
+<div class="vw" id="vw" role="dialog" aria-modal="true" aria-label="Randare">
+  <div class="vtop"><button id="vClose" class="line">← Înapoi</button><div class="ttl" id="vTitle"></div><span class="mute" id="vCount" style="font-size:14px;white-space:nowrap"></span></div>
+  <div class="vstage" id="vStage"></div>
+  <aside class="vside" id="vSide"></aside>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
