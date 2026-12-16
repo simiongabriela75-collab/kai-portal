@@ -208,3 +208,10 @@ end $$;
 
 drop trigger if exists kai_notify_tg on feedback;
 create trigger kai_notify_tg after insert on feedback for each row execute function kai_notify();
+
+-- ───────────── Setări KAI ─────────────
+insert into kai_settings(key,value) values
+  ('site_url','https://simiongabriela75-collab.github.io/kai-portal'),
+  ('supabase_url','https://ltbeejaczyfnrscwfupi.supabase.co')
+on conflict (key) do update set value = excluded.value;
+insert into kai_admins(email) values ('simiongabriela75@gmail.com') on conflict do nothing;
