@@ -167,3 +167,14 @@ footer{padding-block:40px;border-top:1px solid var(--line)}
 .pj .st{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .login{max-width:420px;margin:12vh auto;padding:0 16px}
 .login h1{font-size:56px;margin:24px 0}
+
+/* răspunsuri la comentarii */
+.list .m .acts{display:flex;gap:8px;flex-wrap:wrap}
+.list .m.rep{margin-left:28px;border-top:1px dashed var(--line)}
+.list .m.kai .no{background:#E4C66B;border:none;color:#000}
+.cmp .quote{border-left:3px solid #E4C66B;padding:8px 12px;margin-bottom:10px;font-size:15px;background:rgba(228,198,107,.07)}
+.cmp .quote span{color:var(--mute);display:block;font-size:13px;margin-bottom:2px}
+.cmp .quote button{min-height:30px;padding:0 10px;font-size:13px;margin-top:6px}
+.reply-new{background:#E4C66B;color:#000;padding:12px 14px;margin-bottom:14px;font-size:16px}
+.reply-new button{margin-top:8px;background:#000;color:#fff;border-color:#000}
+.rnew{color:#E4C66B;font-style:normal}

@@ -33,7 +33,12 @@ const designer = () => MODE === 'designer' && !asClient;
 
 /* ---------- date ---------- */
 function normItem(i){ return {id:i.id, stage:i.stage, room:i.room, title:i.title, path:i.path, ct:i.ct, ver:i.ver||1, grp:i.grp||i.id, sort:+i.sort||0} }
-function normFb(f){ return {id:f.id, item:f.item_id, stage:f.stage, kind:f.kind, text:f.text||'', x:f.x, y:f.y, files:Array.isArray(f.files)?f.files:[], role:f.role, author:f.author||'', done:!!f.done, at:Date.parse(f.created_at)} }
+function normFb(f){ return {id:f.id, item:f.item_id, stage:f.stage, kind:f.kind, text:f.text||'', x:f.x, y:f.y, files:Array.isArray(f.files)?f.files:[], role:f.role, author:f.author||'', done:!!f.done, parent:f.parent||null, at:Date.parse(f.created_at)} }
+/* răspunsuri noi de la KAI, pe care clientul nu le-a văzut încă */
+const seenKey = () => 'kai_seen_'+token;
+function seenMap(){ try { return JSON.parse(localStorage.getItem(seenKey())||'{}') } catch(e) { return {} } }
+function markSeen(gid){ try { const m = seenMap(); m[gid] = Date.now(); localStorage.setItem(seenKey(), JSON.stringify(m)) } catch(e) {} }
+function unread(g){ if (designer()) return 0; const t = seenMap()[g.gid]||0, ids = g.all.map(x => x.id); return fb.filter(x => x.role === 'designer' && ids.includes(x.item) && x.at > t).length }
 
 async function load(){
   if (MODE === 'client') {
@@ -113,6 +118,8 @@ function render(){
     td.innerHTML = dz ? `<div class="cap mute">Clientul</div><div class="num" style="margin-top:10px">${W.length}</div><p>${W.length?plural(W.length,'randare așteaptă răspunsul clientului.','randări așteaptă răspunsul clientului.'):'Nu are nimic de aprobat acum.'}</p>`
       : `<div class="cap mute">De aprobat</div><div class="num" style="margin-top:10px">nimic acum</div><p>Lucrăm la etapa curentă. Când apar randări noi, le veți vedea aici.</p>`;
   }
+  if (loaded && !dz) { const UR = ST.flatMap(s => groups(s.id).filter(g => unread(g)).map(g => ({s,g})));
+    if (UR.length) td.innerHTML = `<div class="reply-new"><b>KAI v-a răspuns</b> la ${UR.length} ${plural(UR.length,'randare','randări')}. <button data-a="open" data-s="${UR[0].s.id}" data-g="${esc(UR[0].g.gid)}">Citiți răspunsul →</button></div>` + td.innerHTML; }
   $('#how').style.display = dz ? 'none' : '';
 
   if (!tab) { const h = new URLSearchParams(location.hash.slice(1)).get('etapa'); if (ST.some(s => s.id === h)) tab = h }
@@ -142,7 +149,7 @@ function renderPanel(T){
     for (const r of Object.keys(rooms)) {
       const rg = rooms[r], na = rg.filter(g => status(g.cur.id) === 'approve').length;
       h += `<div class="room"><h3>${esc(r.toLowerCase())}<small>${na} din ${rg.length} ${plural(rg.length,'aprobată','aprobate')}</small></h3><div class="cards">${rg.map(g => { const it = g.cur, [sc,sl] = SL[status(it.id)]; const nc = fb.filter(x => x.item === it.id && x.kind === 'changes').length;
-        return `<button class="card" data-a="open" data-s="${s.id}" data-g="${esc(g.gid)}" aria-label="Deschide ${esc(it.title)}"><div class="im">${isImg(it)?`<img src="${esc(R(it.path))}" alt="${esc(it.title)}" loading="lazy">`:'<div class="pdf">PDF</div>'}<div class="tag"><span class="pill ${sc}">${esc(sl)}</span></div><span class="open">Deschide</span></div><div class="ct"><b>${esc(it.title||'Fără titlu')}</b><span>V${esc(it.ver)}${nc?` · ${nc} ${plural(nc,'comentariu','comentarii')}`:''}</span></div></button>` }).join('')}</div></div>`;
+        return `<button class="card" data-a="open" data-s="${s.id}" data-g="${esc(g.gid)}" aria-label="Deschide ${esc(it.title)}"><div class="im">${isImg(it)?`<img src="${esc(R(it.path))}" alt="${esc(it.title)}" loading="lazy">`:'<div class="pdf">PDF</div>'}<div class="tag"><span class="pill ${sc}">${esc(sl)}</span></div><span class="open">Deschide</span></div><div class="ct"><b>${esc(it.title||'Fără titlu')}</b><span>V${esc(it.ver)}${nc?` · ${nc} ${plural(nc,'comentariu','comentarii')}`:''}${unread(g)?' · <em class="rnew">răspuns nou de la KAI</em>':''}</span></div></button>` }).join('')}</div></div>`;
     }
     if (!ap && !designer() && i === curIdx()) {
       const allOk = G.every(g => status(g.cur.id) === 'approve');
@@ -175,7 +182,7 @@ function vData(){
   const G = groups(V.stage); const gi = G.findIndex(g => g.gid === V.gid); if (gi < 0) return null;
   const g = G[gi]; const it = g.all.find(x => x.id === V.ver) || g.cur; return {G, gi, g, it, latest: it.id === g.cur.id};
 }
-function openV(sid, gid){ V = {stage:sid, gid, ver:null, pin:null, files:[]}; document.body.style.overflow = 'hidden'; $('#vw').classList.add('on'); renderV(true); $('#vClose').focus() }
+function openV(sid, gid){ V = {stage:sid, gid, ver:null, pin:null, files:[], reply:null}; document.body.style.overflow = 'hidden'; $('#vw').classList.add('on'); renderV(true); $('#vClose').focus() }
 function closeV(){ stopRec(true); V = null; $('#vw').classList.remove('on'); document.body.style.overflow = ''; if (pendingR) render() }
 function attHTML(files){
   if (!files || !files.length) return '';
@@ -195,7 +202,10 @@ function renderV(force){
   pendingV = false;
   const d = vData(); if (!d) { closeV(); return }
   const {G, gi, g, it, latest} = d, s = ST.find(x => x.id === V.stage), st = status(it.id), [sc,sl] = SL[st], dz = designer();
-  const F = fb.filter(x => x.item === it.id); let n = 0; const nums = {}; for (const x of F) if (x.kind === 'changes') nums[x.id] = ++n;
+  if (!dz) markSeen(g.gid);
+  const F = fb.filter(x => x.item === it.id); let n = 0; const nums = {}; for (const x of F) if (x.kind === 'changes' && !x.parent) nums[x.id] = ++n;
+  const RP = V.reply && F.find(x => x.id === V.reply);
+  const quote = RP ? `<div class="quote"><span>Răspundeți la ${nums[RP.id]?'comentariul '+nums[RP.id]:'comentariul lui '+esc(RP.role==='designer'?'KAI':(RP.author||'client'))}:</span> «${esc((RP.text||(RP.files.length?'fișier atașat':'')).slice(0,140))}${(RP.text||'').length>140?'…':''}» <button class="line" data-a="unreply">Anulează</button></div>` : '';
   $('#vTitle').innerHTML = `<span class="mute">Etapa ${s.n} · ${esc(it.room||'')}</span><br><b>${esc(it.title||'Fără titlu')}</b>`;
   $('#vCount').textContent = `${gi+1} din ${G.length}`;
   const tap = latest && !dz && isImg(it);
@@ -208,17 +218,21 @@ function renderV(force){
   const tools = `<div class="tools"><button data-a="rec" id="recBtn" class="${rec?'rec':''}">${rec?'■ Oprește înregistrarea':'🎤 Mesaj vocal'}</button><button data-a="attach">📎 Atașează fișiere</button><input type="file" id="vFiles" multiple hidden></div>${chipsHTML()}`;
   if (!latest) h += `<div class="hint">Vă uitați la o versiune mai veche. Pentru aprobare și comentarii deschideți <b>versiunea actuală</b>.</div>`;
   else if (dz) {
-    h += `<div class="cmp"><div class="lbl">Răspuns pentru client</div><textarea id="vTxt" placeholder="ex. Am schimbat culoarea, vedeți V2."></textarea>${tools}<div class="row" style="margin-top:8px"><button class="solid" data-a="send" data-k="note">Trimite răspunsul</button><span class="msg" id="vMsg"></span></div></div>
+    h += `<div class="cmp" id="vCmp">${quote}<div class="lbl">${RP?'Răspunsul tău':'Mesaj pentru client'}</div><textarea id="vTxt" placeholder="${RP?'ex. Da, putem pune piatră și pe blat. Vă trimit varianta în V2.':'ex. Am schimbat culoarea, vedeți V2.'}"></textarea>${tools}<div class="row" style="margin-top:8px"><button class="solid" data-a="send" data-k="note">Trimite răspunsul</button><span class="msg" id="vMsg"></span></div></div>
     <div><div class="cap mute" style="margin-bottom:6px">Versiune nouă</div><input type="file" id="vFile" accept="image/jpeg,image/png,image/webp,application/pdf"><div class="row"><button data-a="newver">Încarcă V${g.cur.ver+1}</button><button class="line" data-a="del">${confirmDel===it.id?'Sigur? Apasă din nou':'Șterge'}</button><span class="msg" id="nvMsg"></span></div></div>`;
   } else {
     h += st === 'approve' ? `<div class="hint">Ați aprobat această randare. Dacă totuși vreți o modificare, atingeți imaginea și scrieți.</div>`
       : `<button class="gold" data-a="send" data-k="approve" style="min-height:52px;font-size:18px">✓ Aprob această randare</button>`;
-    h += `<div class="cmp">${isImg(it)?(V.pin?`<div class="hint" style="margin-bottom:10px">Ați marcat <b>punctul ${n+1}</b> pe imagine. Scrieți, înregistrați sau atașați ce modificăm acolo.</div>`:`<div class="hint" style="margin-bottom:10px"><b>Vreți o modificare?</b> Atingeți imaginea exact în locul respectiv, apoi scrieți, înregistrați un mesaj vocal sau atașați o poză.</div>`):''}
+    if (RP) h += `<div class="cmp" id="vCmp">${quote}<div class="lbl">Răspunsul dumneavoastră</div><textarea id="vTxt" placeholder="Scrieți aici…"></textarea>${tools}<div class="row" style="margin-top:8px"><button class="solid" data-a="send" data-k="note">Trimite răspunsul</button><span class="msg" id="vMsg"></span></div></div>`;
+    else h += `<div class="cmp" id="vCmp">${isImg(it)?(V.pin?`<div class="hint" style="margin-bottom:10px">Ați marcat <b>punctul ${n+1}</b> pe imagine. Scrieți, înregistrați sau atașați ce modificăm acolo.</div>`:`<div class="hint" style="margin-bottom:10px"><b>Vreți o modificare?</b> Atingeți imaginea exact în locul respectiv, apoi scrieți, înregistrați un mesaj vocal sau atașați o poză.</div>`):''}
       <div class="lbl">${V.pin?'Ce modificăm în acest punct?':'Modificare sau observație'}</div><textarea id="vTxt" placeholder="ex. Canapeaua mai deschisă, fără covor, altă lampă…"></textarea>${tools}
       <div class="row" style="margin-top:8px"><button class="solid" data-a="send" data-k="changes">Trimite modificarea</button>${V.pin?'<button class="line" data-a="unpin">Anulează punctul</button>':''}<span class="msg" id="vMsg"></span></div></div>`;
   }
-  h += `<div class="list"><div class="cap mute" style="margin-bottom:4px">Comentarii (${F.length})</div>${F.length ? F.map(x => { const cls = x.kind==='changes' ? (x.done?'done':'') : x.kind==='approve' ? 'appr' : 'note';
-    return `<div class="m ${cls}" id="c_${esc(x.id)}"><span class="no">${x.kind==='changes'?nums[x.id]:x.kind==='approve'?'✓':'K'}</span><div><small>${esc(x.role==='designer'?'KAI':(x.author||'Client'))} · ${esc(ft(x.at))}${x.done?' · rezolvat':''}</small>${x.kind==='approve'?'<b>A aprobat randarea</b>':''}<div class="${x.done?'done-t':''}">${esc(x.text)}</div>${attHTML(x.files)}${dz&&x.kind==='changes'?`<button data-a="done" data-c="${esc(x.id)}">${x.done?'Redeschide':'Marchează rezolvat'}</button>`:''}</div></div>` }).join('') : '<p class="mute" style="margin:8px 0 0;font-size:15px">Încă nu sunt comentarii.</p>'}</div>`;
+  const one = (x, sub) => { const cls = (sub?'rep ':'') + (x.kind==='changes' ? (x.done?'done':'') : x.kind==='approve' ? 'appr' : x.role==='designer' ? 'note kai' : 'note');
+    const canR = !sub && x.kind !== 'approve' && latest && (dz ? x.role !== 'designer' : true);
+    return `<div class="m ${cls}" id="c_${esc(x.id)}"><span class="no">${x.kind==='changes'&&!sub?nums[x.id]:x.kind==='approve'?'✓':x.role==='designer'?'K':'↩'}</span><div><small>${esc(x.role==='designer'?'KAI':(x.author||'Client'))} · ${esc(ft(x.at))}${x.done?' · rezolvat':''}</small>${x.kind==='approve'?'<b>A aprobat randarea</b>':''}<div class="${x.done?'done-t':''}">${esc(x.text)}</div>${attHTML(x.files)}<div class="acts">${canR?`<button data-a="reply" data-c="${esc(x.id)}">↩ Răspunde</button>`:''}${dz&&x.kind==='changes'&&!sub?`<button data-a="done" data-c="${esc(x.id)}">${x.done?'Redeschide':'Marchează rezolvat'}</button>`:''}</div></div></div>` };
+  const top = F.filter(x => !x.parent || !F.some(y => y.id === x.parent));
+  h += `<div class="list"><div class="cap mute" style="margin-bottom:4px">Comentarii (${F.length})</div>${top.length ? top.map(x => one(x,false) + F.filter(y => y.parent === x.id).map(y => one(y,true)).join('')).join('') : '<p class="mute" style="margin:8px 0 0;font-size:15px">Încă nu sunt comentarii.</p>'}</div>`;
   const keep = $('#vTxt')?.value || '';
   $('#vSide').innerHTML = h;
   if (keep && $('#vTxt')) $('#vTxt').value = keep;
@@ -275,9 +289,11 @@ async function act(b){
   const a = b.dataset.a;
   if (a === 'tab') { tab = b.dataset.s; render(); $('#etape').scrollIntoView({behavior:'smooth'}); return }
   if (a === 'open') { tab = b.dataset.s; render(); openV(b.dataset.s, b.dataset.g); return }
-  if (a === 'vnav') { const d = vData(); if (!d) return; stopRec(true); const ng = d.G[(d.gi + (+b.dataset.d) + d.G.length) % d.G.length]; V = {stage:V.stage, gid:ng.gid, ver:null, pin:null, files:[]}; confirmDel = ''; renderV(true); return }
+  if (a === 'vnav') { const d = vData(); if (!d) return; stopRec(true); const ng = d.G[(d.gi + (+b.dataset.d) + d.G.length) % d.G.length]; V = {stage:V.stage, gid:ng.gid, ver:null, pin:null, files:[], reply:null}; confirmDel = ''; renderV(true); return }
   if (a === 'ver') { V.ver = b.dataset.i; V.pin = null; renderV(true); return }
   if (a === 'unpin') { V.pin = null; renderV(true); return }
+  if (a === 'reply') { V.reply = b.dataset.c; V.pin = null; renderV(true); const c = $('#vCmp'); c?.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => $('#vTxt')?.focus({preventScroll:true}), 300); return }
+  if (a === 'unreply') { V.reply = null; renderV(true); return }
   if (a === 'goC') { document.getElementById('c_'+b.dataset.c)?.scrollIntoView({behavior:'smooth', block:'center'}); return }
   if (a === 'zoomimg') { window.open(b.dataset.u, '_blank', 'noopener'); return }
   if (a === 'rec') { rec ? stopRec(false) : startRec(); return }
@@ -293,17 +309,18 @@ async function act(b){
       b.disabled = true;
       const files = await uploadAttachments(V.files, vmsg);
       if (designer()) {
-        const { error } = await sb.from('feedback').insert({project_id:proj.id, item_id:d.it.id, stage:d.it.stage, kind:'note', text:t, files, role:'designer', author:'KAI'}); if (error) throw error;
+        const { error } = await sb.from('feedback').insert({project_id:proj.id, item_id:d.it.id, stage:d.it.stage, kind:'note', text:t, files, role:'designer', author:'KAI', parent:V.reply||null}); if (error) throw error;
       } else {
         const args = {t:token, p_item:d.it.id, p_stage:null, p_kind:k, p_text:t, p_x:null, p_y:null, p_files:files, p_author:proj.client||''};
+        if (V.reply) { args.p_kind = 'note'; args.p_parent = V.reply }
         if (k === 'changes' && V.pin) { args.p_x = +V.pin.x.toFixed(4); args.p_y = +V.pin.y.toFixed(4) }
         const { error } = await sb.rpc('portal_feedback', args); if (error) throw error;
       }
-      V.files.forEach(f => f.url && URL.revokeObjectURL(f.url)); V.files = []; V.pin = null;
+      V.files.forEach(f => f.url && URL.revokeObjectURL(f.url)); V.files = []; V.pin = null; V.reply = null;
       if ($('#vTxt')) $('#vTxt').value = '';
       await load(); render();
-      if (k === 'approve') { const ng = groups(V.stage).find(g => status(g.cur.id) === 'pending'); if (ng) V = {stage:V.stage, gid:ng.gid, ver:null, pin:null, files:[]} }
-      renderV(true); if (k !== 'approve') vmsg('Trimis. Mulțumim!');
+      if (k === 'approve') { const ng = groups(V.stage).find(g => status(g.cur.id) === 'pending'); if (ng) V = {stage:V.stage, gid:ng.gid, ver:null, pin:null, files:[], reply:null} }
+      renderV(true); if (k !== 'approve') vmsg(designer() ? 'Trimis. Clientul vede răspunsul pe pagina lui.' : 'Trimis. Mulțumim!');
       return;
     }
     if (a === 'approveStage') { b.disabled = true; const { error } = await sb.rpc('portal_feedback', {t:token, p_item:null, p_stage:b.dataset.s, p_kind:'stage', p_text:'', p_x:null, p_y:null, p_files:[], p_author:proj.client||''}); if (error) throw error; await refresh(); return }
