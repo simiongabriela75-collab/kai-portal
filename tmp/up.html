@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>KAI transfer</title>
+<body style="background:#111;color:#eee;font:18px sans-serif;padding:20px"><pre id="out">Pornește…</pre>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="../js/config.js"></script>
+<script>
+const out=t=>document.getElementById('out').textContent=t;
+(async()=>{try{
+ const k=new URLSearchParams(location.hash.slice(1)).get('k'); if(!k) throw 'lipsește cheia';
+ const sb=supabase.createClient(KAI_CONFIG.url,KAI_CONFIG.key);
+ const {data:s}=await sb.auth.getSession(); if(!s.session) throw 'NU ESTI CONECTAT';
+ const {data:p,error:pe}=await sb.from('projects').select('id,name').eq('token','b4ed95100df8aa3c62').single(); if(pe) throw pe.message;
+ const {data:ex}=await sb.from('items').select('id').eq('project_id',p.id).eq('stage','s2a').eq('room','Baie'); if(ex.length) throw 'DEJA EXISTA '+ex.length+' randari Baie';
+ const r=await fetch('b.bin?'+Date.now()); if(!r.ok) throw 'bin '+r.status;
+ const buf=new Uint8Array(await r.arrayBuffer());
+ const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)));
+ const hl=new DataView(plain.buffer).getUint32(0), lens=JSON.parse(new TextDecoder().decode(plain.slice(4,4+hl)));
+ let off=4+hl, n=0; const t0=Date.now()/1000;
+ for(let i=0;i<lens.length;i++){ const b=new Blob([plain.slice(off,off+lens[i])],{type:'image/jpeg'}); off+=lens[i];
+  const id=crypto.randomUUID(), path=`${p.id}/${id}.jpg`;
+  const up=await sb.storage.from('renders').upload(path,b,{contentType:'image/jpeg'}); if(up.error) throw up.error.message;
+  const {error}=await sb.from('items').insert({id,project_id:p.id,stage:'s2a',room:'Baie',title:'Vedere '+(i+1),path,ct:'image/jpeg',ver:1,grp:id,sort:t0+i/1000}); if(error) throw error.message; n++; out('Încărcat '+n+' din '+lens.length)}
+ history.replaceState(null,'',location.pathname); out('GATA: '+n+' randari Baie in '+p.name);
+}catch(e){ out('EROARE: '+(e.message||e)) }})();
+</script>
